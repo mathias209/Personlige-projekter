@@ -4,12 +4,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-// check if db file exist before listing and such
-
-#define MAXOUT 1000
-#define MAXCOMMAND 300
-#define MAXPATH 200
-#define MAXLINE 200
+#define MAXOUT 4000
+#define MAXCOMMAND 4000
+#define MAXPATH 4000
+#define MAXLINE 500
 #define MAXBUF 4000
 #define MAXCATEGORYS 30
 #define MAXENTRIES 100
@@ -64,6 +62,10 @@ void runcommand(char* dest, char* command) {
 
 int delLine(char* file, char* line)
 {
+    if (stat(file, &stbuf) == -1) {
+	printf("Error: file %s does not exist.\n", file);
+	return 0;
+    }
     char rline[MAXLINE];
     char buf[MAXBUF] = {};
 
@@ -89,7 +91,7 @@ void addFile(int argc, char* argv[]) {
 	printf("Error: Too few arguments to add a file, see -h\n");
 	return;
     }
-    char filePath[MAXPATH];
+    char filePath[MAXOUT];
     char command[MAXCOMMAND];
 
     FILE* f = fopen(dbpath, "a");
@@ -98,8 +100,9 @@ void addFile(int argc, char* argv[]) {
 	runcommand(filePath, command);
 	if (stat(filePath, &stbuf) == -1)
 	    printf("Warning: file %s doesnt exist, skipping...\n", argv[i]);
-	else
+	else {
 	    fprintf(f, "%s"DELIM"%s\n", argv[2], filePath);
+	}
     }
     fclose(f);
 }
@@ -211,7 +214,7 @@ void list(int argc, char* argv[]) {
 
 char* dmenuRun(char* in, char* out) {
     char command[MAXCOMMAND];
-    sprintf(command, "echo \"%s\" | dmenu -i -fn \""DMENU_FONT"\" -nb \""DMENU_NBG"\" -nf \""DMENU_NFG"\" -sb \""DMENU_SBG"\" -sf \""DMENU_SFG"\"", in);
+    sprintf(command, "echo \"%s\" | dmenu -l 10 -i -fn \""DMENU_FONT"\" -nb \""DMENU_NBG"\" -nf \""DMENU_NFG"\" -sb \""DMENU_SBG"\" -sf \""DMENU_SFG"\"", in);
     runcommand(out, command);
     return out;
 }
@@ -262,19 +265,27 @@ int main(int argc, char* argv[]) {
     strcpy(user, getenv("USER"));
     sprintf(tmppath, "/tmp/%s-"OUTFILE, user);
     // database file and dir
-    runcommand(dbpath, "echo -n $HOME");
-    strcat(dbpath, DATAPATH);
+    char home[MAXLINE];
+    strcpy(home, getenv("HOME"));
+    sprintf(dbpath, "%s"DATAPATH, home);
+
+    char command[MAXCOMMAND];
     if (stat(dbpath, &stbuf) == -1) {
 	printf(PROGNAME" requires a database, which will be created in %s. Is this acceptable? [y/n]\n", dbpath);
 	if (getchar() == 'y') {
-	    system("mkdir ~"DATAPATH);
+	    sprintf(command, "mkdir %s", dbpath);
+	    system(command);
+	    strcat(dbpath, "/"DBNAME);
+	    sprintf(command, "touch %s", dbpath);
+	    system(command);
 	    printf("Directory has been created, continuing...\n");
 	} else {
 	    printf("Exiting...\n");
 	    return 0;
 	}
+    } else {
+	strcat(dbpath, "/"DBNAME);
     }
-    strcat(dbpath, "/"DBNAME);
 
     if (argc == 1)
 	printf(HELPMES);
